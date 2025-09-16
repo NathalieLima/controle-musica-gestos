@@ -15,6 +15,8 @@ from utils import CvFpsCalc
 from model import KeyPointClassifier
 from model import PointHistoryClassifier
 
+import time
+
 
 def get_args():
     parser = argparse.ArgumentParser()
@@ -61,7 +63,7 @@ def main():
     mp_hands = mp.solutions.hands
     hands = mp_hands.Hands(
         static_image_mode=use_static_image_mode,
-        max_num_hands=1,
+        max_num_hands=2,
         min_detection_confidence=min_detection_confidence,
         min_tracking_confidence=min_tracking_confidence,
     )
@@ -97,6 +99,14 @@ def main():
 
     #  ########################################################################
     mode = 0
+
+    TARGET_GESTURE_ID = 4
+    CONFIRM_GESTURE = 1.5
+    COOLDOWN_SECONDS = 2.0
+
+    gesture_start_time = None
+    cooldown_end_time = 0
+    #last_gesture_id = -1
 
     while True:
         fps = cvFpsCalc.get()
@@ -145,6 +155,23 @@ def main():
                     point_history.append(landmark_list[8])
                 else:
                     point_history.append([0, 0])
+
+                current_time = time.time()
+
+                if current_time < cooldown_end_time:
+                    gesture_start_time = None
+                else:
+                    if hand_sign_id == TARGET_GESTURE_ID:
+                        if gesture_start_time is None:
+                            gesture_start_time = current_time
+                        else:
+                            elipsed_time = current_time - gesture_start_time
+                            if elipsed_time > CONFIRM_GESTURE:
+                                print("inicio: ", gesture_start_time, " fim: ", current_time, "\n")
+                                cooldown_end_time = current_time + COOLDOWN_SECONDS
+                    else:
+                        gesture_start_time = None
+                        
 
                 # Finger gesture classification
                 finger_gesture_id = 0
