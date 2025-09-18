@@ -15,6 +15,8 @@ from utils import CvFpsCalc
 from model import KeyPointClassifier
 from model import PointHistoryClassifier
 
+from conexao_spotify import *
+
 import time
 
 
@@ -42,6 +44,35 @@ def get_args():
 
 def main():
     # Argument parsing #################################################################
+
+
+    # Primeiro validação
+
+    tokens = load_tokens()
+
+    if tokens:
+        print("🔑 Usando refresh_token salvo...")
+        new_tokens = refresh_access_token(tokens["refresh_token"])
+        tokens.update(new_tokens)
+        save_tokens(tokens)
+        access_token = tokens["access_token"]
+
+    else:
+        print("=== PASSO 1: Autentique-se no navegador ===")
+        print("Abra esta URL e faça login:\n")
+        print(get_auth_url())
+        print("\nApós o login, copie o parâmetro 'code' da URL e cole aqui.\n")
+
+        auth_code = input("Cole o 'code' aqui: ").strip()
+
+        print("\n=== PASSO 2: Trocando code por tokens ===")
+        tokens = get_tokens(auth_code)
+        save_tokens(tokens)
+        access_token = tokens["access_token"]
+        print("Tokens salvos em", TOKEN_FILE)
+
+    
+
     args = get_args()
 
     cap_device = args.device
@@ -100,7 +131,10 @@ def main():
     #  ########################################################################
     mode = 0
 
-    TARGET_GESTURE_ID = 4
+    with open("model/keypoint_classifier/keypoint_classifier_label.csv", "r", encoding="utf-8") as f:
+        num_linhas = sum(1 for _ in f)
+
+    TARGET_GESTURE_ID = num_linhas
     CONFIRM_GESTURE = 1.5
     COOLDOWN_SECONDS = 2.0
 
@@ -158,19 +192,36 @@ def main():
 
                 current_time = time.time()
 
+                ## DAQUI
                 if current_time < cooldown_end_time:
                     gesture_start_time = None
                 else:
-                    if hand_sign_id == TARGET_GESTURE_ID:
-                        if gesture_start_time is None:
-                            gesture_start_time = current_time
-                        else:
-                            elipsed_time = current_time - gesture_start_time
-                            if elipsed_time > CONFIRM_GESTURE:
-                                print("inicio: ", gesture_start_time, " fim: ", current_time, "\n")
-                                cooldown_end_time = current_time + COOLDOWN_SECONDS
+                    if gesture_start_time is None:
+                        gesture_start_time = current_time
                     else:
-                        gesture_start_time = None
+                        elipsed_time = current_time - gesture_start_time
+                        if elipsed_time > CONFIRM_GESTURE:
+
+                            # alguma validacao
+
+                            match hand_sign_id:
+                                case 0:
+                                    pause_playback(tokens['access_token'])
+                                    print("Opção 1 escolhida")
+                                case 1:
+                                    start_playback(tokens['access_token'])
+                                    print("Opção 2 escolhida")
+                                case 2:
+                                    skip_previous(tokens['access_token'])
+                                    print("Opção 3 escolhida")
+                                case 3:
+                                    skip_next(tokens['access_token'])
+                                    print("Opção 4 escolhida")
+                                case _:
+                                    print("Opção inválida")
+
+                            print("inicio: ", gesture_start_time, " fim: ", current_time, "\n")
+                            cooldown_end_time = current_time + COOLDOWN_SECONDS
                         
 
                 # Finger gesture classification
