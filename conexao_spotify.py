@@ -93,6 +93,30 @@ def start_playback(access_token):
     r = requests.put(url, headers=headers)
     print("▶️ Play:", r.status_code, r.text if r.text else "OK")
 
+def play_specific_track(access_token, track_uri):
+    url = "https://api.spotify.com/v1/me/player/play"
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json"  # Importante para enviar dados JSON
+    }
+    data = {
+        "uris": [track_uri]
+    }
+    r = requests.put(url, headers=headers, json=data)
+    print(f"▶️ Play Specific: {track_uri}", r.status_code, r.text if r.text else "OK")
+
+def play_specific_playlist(access_token, playlist_uri):
+    url = "https://api.spotify.com/v1/me/player/play"
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json"
+    }
+    data = {
+        "context_uri": playlist_uri
+    }
+    r = requests.put(url, headers=headers, json=data)
+    print(f"▶️ Play Playlist: {playlist_uri}", r.status_code, r.text if r.text else "OK")
+
 
 # 5. Salvar e carregar tokens em arquivo
 def save_tokens(tokens):

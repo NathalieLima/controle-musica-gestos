@@ -134,8 +134,8 @@ def main():
     with open("model/keypoint_classifier/keypoint_classifier_label.csv", "r", encoding="utf-8") as f:
         num_linhas = sum(1 for _ in f)
 
-    TARGET_GESTURE_ID = num_linhas
-    CONFIRM_GESTURE = 1.5
+    TARGET_GESTURE_ID = None
+    CONFIRM_GESTURE = 1.0
     COOLDOWN_SECONDS = 2.0
 
     gesture_start_time = None
@@ -198,7 +198,8 @@ def main():
                 else:
                     if gesture_start_time is None:
                         gesture_start_time = current_time
-                    else:
+                        TARGET_GESTURE_ID = hand_sign_id
+                    elif hand_sign_id == TARGET_GESTURE_ID:
                         elipsed_time = current_time - gesture_start_time
                         if elipsed_time > CONFIRM_GESTURE:
 
@@ -206,22 +207,33 @@ def main():
 
                             match hand_sign_id:
                                 case 0:
+                                    #pause
                                     pause_playback(tokens['access_token'])
                                     print("Opção 1 escolhida")
-                                case 1:
+                                case 7:
+                                    #play
                                     start_playback(tokens['access_token'])
                                     print("Opção 2 escolhida")
-                                case 2:
+                                case 5:
+                                    #retroceder
                                     skip_previous(tokens['access_token'])
                                     print("Opção 3 escolhida")
-                                case 3:
+                                case 4:
+                                    #avancar
                                     skip_next(tokens['access_token'])
                                     print("Opção 4 escolhida")
+                                case 6:
+                                    #rock 
+                                    play_specific_track(tokens['access_token'], "spotify:track:0COqiPhxzoWICwFCS4eZcp")
+                                    print("Opção 5 escolhida")
                                 case _:
                                     print("Opção inválida")
 
                             print("inicio: ", gesture_start_time, " fim: ", current_time, "\n")
                             cooldown_end_time = current_time + COOLDOWN_SECONDS
+
+                    else:
+                        gesture_start_time = None
                         
 
                 # Finger gesture classification
