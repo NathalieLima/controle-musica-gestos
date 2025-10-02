@@ -117,6 +117,53 @@ def play_specific_playlist(access_token, playlist_uri):
     r = requests.put(url, headers=headers, json=data)
     print(f"▶️ Play Playlist: {playlist_uri}", r.status_code, r.text if r.text else "OK")
 
+def get_track_id(access_token, track_name):
+    """
+    Busca o ID de uma faixa específica no Spotify usando o nome da música e do artista.
+
+    Args:
+        access_token (str): O token de acesso da API do Spotify.
+        track_name (str): O nome da música a ser buscada.
+        artist_name (str): O nome do artista da música.
+
+    Returns:
+        str: O ID da faixa encontrada, ou None se não for encontrada.
+    """
+    search_url = "https://api.spotify.com/v1/search"
+    headers = {
+        "Authorization": f"Bearer {access_token}"
+    }
+    
+    # Monta a query de busca usando os filtros de campo para maior precisão
+    query = f"track:{track_name}"
+    
+    params = {
+        'q': query,
+        'type': 'track', # Especifica que queremos buscar apenas por faixas (músicas)
+        'limit': 1      # Pega apenas o resultado mais relevante
+    }
+
+    try:
+        r = requests.get(search_url, headers=headers, params=params)
+        r.raise_for_status()
+        
+        search_results = r.json()
+        
+        # Verifica se a busca retornou alguma música
+        if search_results['tracks']['items']:
+            track_id = search_results['tracks']['items'][0]['id']
+            print(f"✅ ID encontrado para '{track_name}': {track_id}")
+            return track_id
+        else:
+            print(f"❌ Nenhuma música encontrada com o nome '{track_name}' do artista")
+            return None
+
+    except requests.exceptions.HTTPError as err:
+        print(f"Erro na busca da música: {err}")
+        return None
+    except Exception as e:
+        print(f"Ocorreu um erro inesperado: {e}")
+        return None
 
 # 5. Salvar e carregar tokens em arquivo
 def save_tokens(tokens):

@@ -140,7 +140,59 @@ def main():
 
     gesture_start_time = None
     cooldown_end_time = 0
-    #last_gesture_id = -1
+
+    
+    sequence_history = deque(maxlen=5)
+    SEQUENCE_GESTURE_IDS = {} # IDs que fazem parte de sequências
+    
+    URI_POP = "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"
+    URI_ROCK = "spotify:playlist:37i9dQZF1DWXRqgorJj26U"
+    URI_CLASSICAL = "spotify:playlist:37i9dQZF1DWWEJlAGA9gs0"
+    URI_SERTANEJO = "spotify:playlist:37i9dQZF1DXdpQPPZq3F7n"
+
+    DEFINED_SEQUENCES = {
+        "Tocar Playlist Pop": {
+            "sequence": [23, 22, 23],
+            "type": "playlist",
+            "uri": URI_POP
+        },
+        "Tocar Playlist Rock": {
+            "sequence": [25, 22, 10, 18],
+            "type": "playlist",
+            "uri": URI_ROCK
+        },
+        "Tocar Playlist Clássica": {
+            "sequence": [10, 19, 8, 26, 26, 16, 10, 22],
+            "type": "playlist",
+            "uri": URI_CLASSICAL
+        },
+        "Tocar Playlist Sertanejo": {
+            "sequence": [26, 12, 25, 27, 8, 21, 12, 17, 22],
+            "type": "playlist",
+            "uri": URI_SERTANEJO
+        },
+        "Tocar Playlist Teste": {
+            "sequence": [9,8,9],
+            "type": "playlist",
+            "uri": URI_SERTANEJO
+        },
+        "Tocar Playlist Teste2": {
+            "sequence": [9,9,9,9],
+            "type": "playlist",
+            "uri": URI_SERTANEJO
+        },
+        "Tocar Playlist Teste3": {
+            "sequence": [9,9,8,8,8],
+            "type": "playlist",
+            "uri": URI_SERTANEJO
+        },
+    }
+    SEQUENCE_TIMEOUT = COOLDOWN_SECONDS + CONFIRM_GESTURE + 3
+
+    
+    SPELLING_GESTURE_IDS = {8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33}
+    FINISHER_GESTURE_ID = 3
+    spelled_word_list = []
 
     while True:
         fps = cvFpsCalc.get()
@@ -190,52 +242,86 @@ def main():
                 else:
                     point_history.append([0, 0])
 
+                 ## DAQUI PARA FRENTE - LÓGICA ATUALIZADA
                 current_time = time.time()
 
-                ## DAQUI
                 if current_time < cooldown_end_time:
                     gesture_start_time = None
-                else:
-                    if gesture_start_time is None:
-                        gesture_start_time = current_time
-                        TARGET_GESTURE_ID = hand_sign_id
-                    elif hand_sign_id == TARGET_GESTURE_ID:
-                        elipsed_time = current_time - gesture_start_time
-                        if elipsed_time > CONFIRM_GESTURE:
 
-                            # alguma validacao
+                if gesture_start_time is None:
+                    gesture_start_time = current_time
+                    TARGET_GESTURE_ID = hand_sign_id
 
-                            match hand_sign_id:
-                                case 0:
-                                    #pause
-                                    pause_playback(tokens['access_token'])
-                                    print("Opção 1 escolhida")
-                                case 7:
-                                    #play
-                                    start_playback(tokens['access_token'])
-                                    print("Opção 2 escolhida")
-                                case 5:
-                                    #retroceder
-                                    skip_previous(tokens['access_token'])
-                                    print("Opção 3 escolhida")
-                                case 4:
-                                    #avancar
-                                    skip_next(tokens['access_token'])
-                                    print("Opção 4 escolhida")
-                                case 6:
-                                    #rock 
-                                    play_specific_track(tokens['access_token'], "spotify:track:0COqiPhxzoWICwFCS4eZcp")
-                                    print("Opção 5 escolhida")
-                                case _:
-                                    print("Opção inválida")
+                elif hand_sign_id == TARGET_GESTURE_ID:
+                    elipsed_time = current_time - gesture_start_time
+                    if elipsed_time > CONFIRM_GESTURE:
 
-                            print("inicio: ", gesture_start_time, " fim: ", current_time, "\n")
-                            cooldown_end_time = current_time + COOLDOWN_SECONDS
+                        if hand_sign_id == FINISHER_GESTURE_ID:
+                            if len(spelled_word_list) > 0:
+                                # Junta as letras para formar a palavra final
+                                search_term = "".join(spelled_word_list)
+                                print(f"✅ Soletração finalizada. Buscando por: '{search_term}'...")
 
-                    else:
-                        gesture_start_time = None
+                                # Usa a função get_track_id que você já tem!
+                                track_id = get_track_id(tokens['access_token'], search_term)
+                                
+                                if track_id:
+                                    musica_uri = f"spotify:track:{track_id}"
+                                    play_specific_track(tokens['access_token'], musica_uri)
+                                
+                                # Limpa o estado da soletração para a próxima
+                                spelled_word_list.clear()
+                            else:
+                                print("Finalizador detectado, mas nenhuma palavra foi soletrada.")
                         
+                        elif hand_sign_id in SPELLING_GESTURE_IDS:
+                            # Evita adicionar a mesma letra repetidamente
+                            # Pega a letra correspondente ao ID do gesto
+                            letter = keypoint_classifier_labels[hand_sign_id]
+                            spelled_word_list.append(letter)
+                            print(f"📝 Palavra atual: {''.join(spelled_word_list)}")
 
+                        elif hand_sign_id in SEQUENCE_GESTURE_IDS:
+                            print(f"Gesto de sequencia detectado: {keypoint_classifier_labels[hand_sign_id]}")
+                            sequence_history.append((hand_sign_id, current_time))
+                            sequence_control(sequence_history, DEFINED_SEQUENCES, SEQUENCE_TIMEOUT, tokens['access_token'])
+                            spelled_word_list.clear()
+                        
+                        else:
+                            spelled_word_list.clear()
+                            match hand_sign_id:
+                                    case 0:
+                                        #pause
+                                        pause_playback(tokens['access_token'])
+                                        print("Opção 1 escolhida")
+                                    case 1:
+                                        #
+                                        play_specific_track(tokens['access_token'], "spotify:track:0YPCpiuJ5bHgWeAipdh23S")
+                                    case 7:
+                                        #play
+                                        start_playback(tokens['access_token'])
+                                        print("Opção 2 escolhida")
+                                    case 5:
+                                        #retroceder
+                                        skip_previous(tokens['access_token'])
+                                        print("Opção 3 escolhida")
+                                    case 4:
+                                        #avancar
+                                        skip_next(tokens['access_token'])
+                                        print("Opção 4 escolhida")
+                                    case _:
+                                        print("Opção inválida")
+                                
+                            if len(sequence_history) > 0:
+                                print("---Sequência interrompida---")
+                                sequence_history.clear()
+
+                        print("inicio: ", gesture_start_time, " fim: ", current_time, "\n")
+                        cooldown_end_time = current_time + COOLDOWN_SECONDS
+                        gesture_start_time = None
+
+                else:
+                    gesture_start_time = None
                 # Finger gesture classification
                 finger_gesture_id = 0
                 point_history_len = len(pre_processed_point_history_list)
@@ -269,6 +355,43 @@ def main():
 
     cap.release()
     cv.destroyAllWindows()
+
+def sequence_control(history, defined_sequences, timeout, access_token):
+    history_ids = [item[0] for item in history]
+
+    for action_name, action_data in defined_sequences.items():
+        
+        sequence_ids = action_data["sequence"]
+
+        if history_ids[-len(sequence_ids):] == sequence_ids:
+
+            first_gesture_time = history[-2][1]
+
+            last_gesture_time = history[-1][1]
+
+            print(f"Debug Timeout: tempo decorrido={last_gesture_time - first_gesture_time:.2f}s, timeout_maximo={timeout}s")
+
+            history.clear()
+
+            if last_gesture_time - first_gesture_time < timeout:
+
+                print(f"--- Sequência Reconhecida: {action_name} ---")
+
+                action_type = action_data["type"]
+
+                match action_type:
+                    case "playlist":
+                        uri_to_play = action_data["uri"]
+                        print(f">>> Tocando playlist: {uri_to_play} nome: {action_name}")
+                        # A função play_specific_track funciona para playlists também!
+                        play_specific_track(access_token, uri_to_play)
+    
+                    case _:
+                        pass
+
+                return True
+    
+    return False
 
 
 def select_mode(key, mode):
